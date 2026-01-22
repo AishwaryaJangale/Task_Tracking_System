@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <h1 class="page-title">Archived Projects</h1>
+    <div class="header-actions">
+        <a href="{% url 'tasks:project_list' %}" class="btn btn-secondary btn-pill btn-pill-sm">📂 <span class="btn-label">View Active Projects</span></a>
+    </div>
+</div>
+
+<div class="cards-grid">
+    {% for p in projects %}
+        <div class="card">
+            <div class="card-content">
+                <h3><a href="{% url 'tasks:project_detail' p.pk %}" class="card-title-link">{{ p.name }}</a></h3>
+            </div>
+            <div class="card-actions">
+                <form method="post" action="{% url 'tasks:archive_project' p.pk %}" onsubmit="return confirm('Are you sure you want to unarchive this project?');" style="display: inline-block; margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary btn-pill btn-pill-sm" title="Unarchive Project">
+                        <span class="icon">📂</span> Unarchive
+                    </button>
+                </form>
+            </div>
+        </div>
+    {% empty %}
+        <p>No archived projects.</p>
+    {% endfor %}
+</div>
+
+{% endblock %}

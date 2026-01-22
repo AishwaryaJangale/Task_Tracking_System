@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="page-title">{{ project.name }}</h1>
+
+<div class="form-card">
+    <h2>Project Details</h2>
+    <p><strong>Description:</strong> {{ project.description|linebreaksbr }}</p>
+    <p><strong>Created By:</strong> {% if project.created_by %}{{ project.created_by.username }}{% else %}N/A{% endif %}</p>
+    <p><strong>Created At:</strong> {{ project.created_at|date:"M d, Y" }}</p>
+
+    <h3>Team Members</h3>
+    <ul>
+        {% for member in project.members.all %}
+            <li>{{ member.first_name }} {{ member.last_name }} ({{ member.email_id }})</li>
+        {% empty %}
+            <li>No members assigned yet.</li>
+        {% endfor %}
+    </ul>
+
+    <div style="margin-top: 20px; display:flex; gap:12px; align-items:center;">
+        <a href="{% url 'tasks:update_project' project.pk %}" class="btn btn-primary btn-pill btn-pill-sm" title="Edit Project" aria-label="Edit Project">
+            <span class="btn-icon">✏️</span>
+            <span class="btn-label">Edit Project</span>
+        </a>
+
+        <!-- Keep href for non-JS fallback; data-modal-trigger will open modal when JS is available -->
+        <a href="{% url 'tasks:assign_project' project.pk %}" class="btn btn-primary btn-pill btn-pill-sm" title="Assign Team Member" id="assignMembersBtn" data-modal-trigger="#assignMembersModal" aria-controls="assignMembersModal" aria-haspopup="dialog" aria-expanded="false">
+            <span class="btn-icon">👥</span>
+            <span class="btn-label">Assign Team Member</span>
+        </a>
+
+        <a href="{% url 'tasks:project_list' %}" class="btn btn-secondary btn-pill btn-pill-sm" title="Back" aria-label="Back">
+            <span class="btn-icon">←</span>
+            <span class="btn-label">Back</span>
+        </a>
+    </div>
+
+    <!-- Assign Members Modal (progressive enhancement; keeps the non-JS fallback) -->
+    <div id="assignMembersModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="assignMembersTitle" tabindex="-1" data-open="false" hidden>
+        <div class="modal-content" role="document">
+            <div class="modal-header">
+                <h2 id="assignMembersTitle">Assign Team Members</h2>
+                <button type="button" class="btn-icon-only close-modal" aria-label="Close Assign Members dialog">✖</button>
+            </div>
+            <div class="modal-body">
+                <input type="search" id="assignSearch" placeholder="Search users..." aria-label="Search team members" />
+
+                <form id="assignMembersForm" method="post" action="{% url 'tasks:assign_project' project.pk %}">
+                    {% csrf_token %}
+                    <div class="assign-list">
+                        {{ assign_form.members }}
+                    </div>
+
+                    <div class="action-row" style="margin-top:18px;">
+                        <button type="submit" class="btn btn-primary btn-pill btn-pill-sm">
+                            <span class="btn-icon">✅</span>
+                            <span class="btn-label">Save</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-pill btn-pill-sm close-modal">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function(){
+        // minimal focus-trap and Esc-to-close for the Assign Members modal
+        var trigger = document.querySelector('[data-modal-trigger]');
+        var modal = document.querySelector('#assignMembersModal');
+        var closeButtons = modal ? modal.querySelectorAll('.close-modal') : [];
+        var previouslyFocused = null;
+
+        function getFocusable(el){
+            return el.querySelectorAll('a[href], area[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+        }
+
+        function openModal(){
+            if(!modal) return;
+            previouslyFocused = document.activeElement;
+            modal.hidden = false;
+            modal.setAttribute('data-open', 'true');
+            document.body.style.overflow = 'hidden';
+            modal.classList.add('show');
+            var focusables = getFocusable(modal);
+            if(focusables.length) focusables[0].focus();
+            document.addEventListener('keydown', handleKeyDown);
+            trigger && trigger.setAttribute('aria-expanded', 'true');
+        }
+
+        function closeModal(){
+            if(!modal) return;
+            modal.hidden = true;
+            modal.setAttribute('data-open', 'false');
+            document.body.style.overflow = '';
+            modal.classList.remove('show');
+            document.removeEventListener('keydown', handleKeyDown);
+            if(previouslyFocused && previouslyFocused.focus) previouslyFocused.focus();
+            trigger && trigger.setAttribute('aria-expanded', 'false');
+        }
+
+        function handleKeyDown(e){
+            if(e.key === 'Escape'){
+                closeModal();
+                return;
+            }
+            if(e.key === 'Tab'){
+                var focusables = Array.prototype.slice.call(getFocusable(modal));
+                if(!focusables.length) return;
+                var idx = focusables.indexOf(document.activeElement);
+                if(e.shiftKey && idx === 0){
+                    e.preventDefault();
+                    focusables[focusables.length - 1].focus();
+                } else if(!e.shiftKey && idx === focusables.length - 1){
+                    e.preventDefault();
+                    focusables[0].focus();
+                }
+            }
+        }
+
+        if(trigger){
+            trigger.addEventListener('click', function(ev){
+                // if JS is available, open modal instead of navigating
+                ev.preventDefault();
+                openModal();
+            });
+        }
+
+        Array.prototype.forEach.call(closeButtons, function(btn){
+            btn.addEventListener('click', function(){ closeModal(); });
+        });
+
+        // Close if click outside modal-content
+        modal && modal.addEventListener('click', function(e){ if(e.target === modal) closeModal(); });
+
+        // simple client-side search for checkboxes
+        var search = document.getElementById('assignSearch');
+        if(search){
+            search.addEventListener('input', function(){
+                var q = this.value.toLowerCase();
+                var labels = modal.querySelectorAll('.assign-list label');
+                Array.prototype.forEach.call(labels, function(l){
+                    var txt = l.textContent || l.innerText || '';
+                    l.style.display = txt.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+                });
+            });
+        }
+    })();
+    </script>
+</div>
+
+{% endblock %}
+<parameter name="filePath">d:\Github Projects\Aishwarya\task_tracking_system\task_tracking_system\task_tracking_system\templates\project_detail.html

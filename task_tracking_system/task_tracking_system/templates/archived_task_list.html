@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+    <h1 class="page-title">Archived Tasks</h1>
+    <a href="{% url 'tasks:all_tasks' %}" class="btn btn-secondary btn-pill btn-pill-sm">
+        <span class="btn-icon">↩️</span>
+        <span class="btn-label">Back to Tasks</span>
+    </a>
+</div>
+
+<div class="task-header">
+    <h2>Archived Tasks List</h2>
+    <p style="color: #6b7280; margin-top: 8px;">Only managers can view and manage archived tasks.</p>
+</div>
+
+{% if tasks %}
+<table class="task-table">
+    <thead>
+        <tr>
+            <th>Type</th>
+            <th>Priority</th>
+            <th>Title</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th>Assigned To</th>
+            <th>Archive Reason</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for task in tasks %}
+        <tr>
+            <td>
+                <span title="{% if task.task_type == 'story' %}Story{% elif task.task_type == 'defect' %}Defect{% elif task.task_type == 'subtask' %}Subtask{% else %}Task{% endif %}">
+                    {% if task.task_type == 'story' %}📖{% elif task.task_type == 'defect' %}🐛{% elif task.task_type == 'subtask' %}↳{% else %}📌{% endif %}
+                </span>
+            </td>
+            <td>
+                <span class="priority-badge priority-{{ task.priority }}" title="Priority: {{ task.get_priority_display }}">
+                    {% if task.priority == 'critical' %}🔴 Critical{% elif task.priority == 'urgent' %}🟠 Urgent{% elif task.priority == 'high' %}🟡 High{% elif task.priority == 'medium' %}🟢 Medium{% else %}🔵 Low{% endif %}
+                </span>
+            </td>
+            <td><strong>{{ task.title }}</strong></td>
+            <td>{{ task.description|truncatewords:15 }}</td>
+            <td>
+                {% if task.status == 'todo' %}
+                    <span class="status-badge todo">📋 To Do</span>
+                {% elif task.status == 'in_progress' %}
+                    <span class="status-badge progress">⏳ In Progress</span>
+                {% elif task.status == 'review' %}
+                    <span class="status-badge review">👀 Review</span>
+                {% elif task.status == 'done' %}
+                    <span class="status-badge done">✅ Done</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if task.assigned_to %}
+                    {{ task.assigned_to.first_name }} {{ task.assigned_to.last_name }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+            <td>
+                <span title="{{ task.archive_reason }}" style="cursor: help; display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                    {% if task.archive_reason %}
+                        {{ task.archive_reason|truncatewords:5 }}
+                    {% else %}
+                        <em style="color: #9ca3af;">No reason provided</em>
+                    {% endif %}
+                </span>
+            </td>
+            <td>
+                <a href="{% url 'tasks:edit_task' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" title="View/Edit task">
+                    <span class="btn-icon">👁️</span>
+                </a>
+                <form action="{% url 'tasks:archive_task' task.id %}" method="post" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success btn-pill btn-pill-sm" title="Unarchive task">
+                        <span class="btn-icon">🔄</span>
+                    </button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div style="padding: 40px; text-align: center; color: #6b7280;">
+    <p style="font-size: 16px; margin-bottom: 10px;">No archived tasks yet.</p>
+    <p style="font-size: 14px;">Archived tasks will appear here.</p>
+</div>
+{% endif %}
+
+{% endblock %}

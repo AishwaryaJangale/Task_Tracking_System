@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    .modal-dialog {
+        max-width: 600px;
+        margin: 30px auto;
+    }
+    .form-card {
+        padding: 1rem; /* Restore padding for the card */
+    }
+    .modal-header {
+        border-bottom: 1px solid #dee2e6;
+        padding-bottom: 1rem;
+        text-align: left; /* Align header text to the left for consistency */
+    }
+    .search-box {
+        width: 100%;
+        padding: 0.5rem;
+        margin-bottom: 1rem;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+    }
+    .user-list {
+        max-height: 300px;
+        overflow-y: auto;
+        border: 1px solid #ddd; /* Keep border */
+        padding: 0; /* Remove padding */
+        border-radius: 5px;
+    }
+    .user-item {
+        display: block; /* Each item on its own line */
+        padding: 8px 12px;
+        border-radius: 4px;
+    }
+    .user-item:hover {
+        background-color: #f0f0f0;
+    }
+    /* Use Flexbox for robust vertical alignment */
+    .user-item label {
+        width: 100%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between; /* Pushes username left and checkbox right */
+    }
+    /* Ensure username is on a single line and truncates if too long */
+    .user-item label span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex-grow: 1; /* Allow span to take available space */
+    }
+    .user-item input {
+        /* The parent div will handle spacing, so no margin needed here */
+    }
+    .checkbox-container {
+        flex-shrink: 0; /* Prevent this container from shrinking */
+        padding-left: 10px; /* Create space between username and checkbox */
+    }
+</style>
+
+<div class="modal-dialog" role="document">
+    <div class="form-card">
+        <div class="modal-header">
+            <h3 class="page-title" style="margin-bottom: 0;">Assign Members to {{ project.name }}</h3>
+        </div>
+        <div class="modal-body">
+            <form method="post">
+                {% csrf_token %}
+                <input type="text" id="userSearch" class="search-box" onkeyup="filterUsers()" placeholder="Search for users...">
+                <div id="userList" class="user-list">
+                    {% for choice in form.members %}
+                    <div class="user-item">
+                        <label for="{{ choice.id_for_label }}">
+                            <span>{{ choice.choice_label }}</span>
+                            <div class="checkbox-container">
+                                {{ choice.tag }}
+                            </div>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div style="margin-top: 20px; text-align: right;">
+                    <a class="btn btn-secondary btn-pill btn-pill-sm" href="{% url 'tasks:project_detail' project.pk %}">Cancel</a>
+                    <button class="btn btn-primary btn-pill btn-pill-sm" type="submit">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function filterUsers() {
+    const input = document.getElementById('userSearch');
+    const filter = input.value.toLowerCase();
+    const userList = document.getElementById('userList');
+    const items = userList.getElementsByClassName('user-item');
+    Array.from(items).forEach(item => {
+        item.style.display = item.textContent.toLowerCase().includes(filter) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

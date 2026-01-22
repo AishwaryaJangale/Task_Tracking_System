@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+    <h1 class="page-title">Your Tasks</h1>
+    <a href="{% url 'tasks:add_task' %}" class="btn btn-primary btn-pill btn-pill-sm">
+        <span class="btn-icon">➕</span>
+        <span class="btn-label">Add New Task</span>
+    </a>
+</div>
+
+<!-- Task Category Cards Grid -->
+<div class="task-category-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; margin-bottom: 40px;">
+    <!-- Priority Task Card -->
+    <div class="task-category-card" style="background: linear-gradient(135deg, #d1fae5 0%, #ecfdf5 100%); padding: 28px; border-radius: 16px; border-left: 4px solid #10b981; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.1);">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between;">
+            <div>
+                <p style="color: #6b7280; font-size: 14px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Priority Task</p>
+                <h3 style="margin: 0; font-size: 32px; font-weight: 800; color: #065f46;">{{ priority_tasks|length }}/{{ tasks|length }}</h3>
+            </div>
+            <div style="font-size: 40px;">⚡</div>
+        </div>
+    </div>
+
+    <!-- Upcoming Task Card -->
+    <div class="task-category-card" style="background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%); padding: 28px; border-radius: 16px; border-left: 4px solid #3b82f6; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between;">
+            <div>
+                <p style="color: #6b7280; font-size: 14px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Upcoming Task</p>
+                <h3 style="margin: 0; font-size: 32px; font-weight: 800; color: #1e40af;">{{ upcoming_tasks|length }}/{{ tasks|length }}</h3>
+            </div>
+            <div style="font-size: 40px;">📅</div>
+        </div>
+    </div>
+
+    <!-- Overdue Task Card -->
+    <div class="task-category-card" style="background: linear-gradient(135deg, #e0e7ff 0%, #f0f4ff 100%); padding: 28px; border-radius: 16px; border-left: 4px solid #6366f1; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.1);">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between;">
+            <div>
+                <p style="color: #6b7280; font-size: 14px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Overdue Task</p>
+                <h3 style="margin: 0; font-size: 32px; font-weight: 800; color: #3730a3;">{{ overdue_tasks|length }}/{{ tasks|length }}</h3>
+            </div>
+            <div style="font-size: 40px;">⏰</div>
+        </div>
+    </div>
+
+    <!-- Pending Task Card -->
+    <div class="task-category-card" style="background: linear-gradient(135deg, #fed7aa 0%, #fef3c7 100%); padding: 28px; border-radius: 16px; border-left: 4px solid #f59e0b; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.1);">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between;">
+            <div>
+                <p style="color: #6b7280; font-size: 14px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Pending Task</p>
+                <h3 style="margin: 0; font-size: 32px; font-weight: 800; color: #92400e;">{{ pending_tasks|length }}/{{ tasks|length }}</h3>
+            </div>
+            <div style="font-size: 40px;">⏳</div>
+        </div>
+    </div>
+</div>
+
+<div class="task-header">
+    <h2>All My Tasks</h2>
+</div>
+
+<table class="task-table">
+    <thead>
+        <tr>
+            <th>Priority</th>
+            <th>Title</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th>Deadline</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for task in tasks %}
+        <tr>
+            <td>
+                <span class="priority-badge priority-{{ task.priority }}" title="Priority: {{ task.get_priority_display }}">
+                    {% if task.priority == 'critical' %}🔴 Critical{% elif task.priority == 'urgent' %}🟠 Urgent{% elif task.priority == 'high' %}🟡 High{% elif task.priority == 'medium' %}🟢 Medium{% else %}🔵 Low{% endif %}
+                </span>
+            </td>
+            <td><strong>{{ task.title }}</strong></td>
+            <td>{{ task.description }}</td>
+            <td>
+                {% if task.status == 'todo' %}
+                    <span class="status-badge todo">📋 To Do</span>
+                {% elif task.status == 'in_progress' %}
+                    <span class="status-badge progress">⏳ In Progress</span>
+                {% elif task.status == 'review' %}
+                    <span class="status-badge review">👀 Review</span>
+                {% elif task.status == 'done' %}
+                    <span class="status-badge done">✅ Done</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if task.deadline %}
+                    <span {% if task.is_overdue %}style="color: #dc2626; font-weight: bold;"{% endif %}>
+                        {{ task.deadline|date:"M d, Y" }}
+                    </span>
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+            <td>
+                <a href="{% url 'tasks:edit_task' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" title="Edit task">
+                    <span class="btn-icon">✏️</span>
+                </a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="6" style="text-align:center; padding: 30px;">No tasks assigned to you.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

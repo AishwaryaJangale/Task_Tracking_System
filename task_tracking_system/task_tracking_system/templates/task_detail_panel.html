@@ -1,0 +1,209 @@
+<!-- Task Detail Panel Template (loaded via AJAX into sidebar) -->
+<div class="task-detail-panel">
+    <!-- Task Header -->
+    <div style="padding: 20px; border-bottom: 1px solid #e5e7eb; background: white;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="font-size: 28px;">
+                    {% if task.task_type == 'story' %}📖{% elif task.task_type == 'defect' %}🐛{% elif task.task_type == 'subtask' %}↳{% else %}📌{% endif %}
+                </div>
+                <div>
+                    <p style="margin: 0; color: #6b7280; font-size: 12px; text-transform: uppercase; font-weight: 600;">{{ task.get_task_type_display }}</p>
+                    <h3 style="margin: 4px 0 0 0; color: #1f2937; font-weight: 600;">{{ task.title }}</h3>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <a href="{% url 'tasks:edit_task' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" style="padding: 6px 12px; font-size: 12px;">✏️ Edit</a>
+                <button onclick="closeTaskDetail()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #6b7280;">✕</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Area (scrollable) -->
+    <div style="display: flex; flex: 1; overflow: hidden; min-height: 0;">
+        <!-- Left Panel: Description & Comments -->
+        <div style="flex: 2; overflow-y: auto; border-right: 1px solid #e5e7eb;">
+            <!-- Description Section -->
+            <div style="padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                <h4 style="margin: 0 0 12px 0; color: #1f2937; font-weight: 600;">Description</h4>
+                <p style="margin: 0; color: #374151; line-height: 1.6; white-space: pre-wrap;">{{ task.description|default:"No description" }}</p>
+            </div>
+
+            <!-- Subtasks Section -->
+            {% if task.task_type == 'story' %}
+                <div style="padding: 20px; border-bottom: 1px solid #e5e7eb;">
+                    <h4 style="margin: 0 0 12px 0; color: #1f2937; font-weight: 600;">↳ Subtasks</h4>
+                    {% if task.subtasks.all %}
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            {% for subtask in task.subtasks.all %}
+                                <div style="padding: 12px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;">
+                                    <p style="margin: 0; font-weight: 500; color: #1f2937;">{{ subtask.title }}</p>
+                                    <div style="display: flex; gap: 12px; margin-top: 8px; font-size: 12px; color: #6b7280;">
+                                        <span>Status: <strong style="color: #1f2937;">{{ subtask.get_status_display }}</strong></span>
+                                        <span>Assigned: <strong style="color: #1f2937;">{{ subtask.assigned_to.first_name }}</strong></span>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p style="margin: 0; color: #6b7280; font-style: italic;">No subtasks yet</p>
+                    {% endif %}
+                    <a href="{% url 'tasks:add_subtask' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" style="margin-top: 12px; padding: 6px 12px; font-size: 12px;">+ Add Subtask</a>
+                </div>
+            {% endif %}
+
+            <!-- Comments Section -->
+            <div style="padding: 20px;">
+                <h4 style="margin: 0 0 12px 0; color: #1f2937; font-weight: 600;">💬 Comments</h4>
+                
+                <!-- Add Comment Form (Inline) -->
+                <form method="POST" action="{% url 'tasks:add_comment' task.id %}" style="margin-bottom: 20px; display: flex; gap: 8px; align-items: flex-end;">
+                    {% csrf_token %}
+                    <textarea name="content" class="form-control" rows="2" placeholder="Add a comment..." required style="flex: 1; margin: 0; padding: 8px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-family: inherit; font-size: 13px;"></textarea>
+                    <button type="submit" class="btn btn-primary btn-pill btn-pill-sm" style="padding: 8px 16px; font-size: 12px; white-space: nowrap;">💬 Post</button>
+                </form>
+
+                <!-- Comments List -->
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    {% if comments %}
+                        {% for comment in comments %}
+                            <div style="padding: 12px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;">
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                    <p style="margin: 0; font-weight: 600; color: #1f2937;">{{ comment.commented_by.first_name }} {{ comment.commented_by.last_name }}</p>
+                                    {% if request.user.email == comment.commented_by.email_id %}
+                                        <div style="display: flex; gap: 6px;">
+                                            <button type="button" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 2px 8px; font-size: 11px;" onclick="editComment({{ comment.id }})">Edit</button>
+                                            <form method="POST" action="{% url 'tasks:delete_comment' comment.id %}" style="display: inline;">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 2px 8px; font-size: 11px;" onclick="return confirm('Delete?')">Delete</button>
+                                            </form>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <p style="margin: 0 0 8px 0; font-size: 12px; color: #6b7280;">{{ comment.created_at|date:"M d, Y g:i A" }}</p>
+                                <p style="margin: 0; color: #374151; line-height: 1.5;">{{ comment.content }}</p>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p style="margin: 0; color: #6b7280; font-style: italic; text-align: center;">No comments yet</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- History Section -->
+            <div style="padding: 20px; border-top: 1px solid #e5e7eb;">
+                <h4 style="margin: 0 0 12px 0; color: #1f2937; font-weight: 600;">📜 History</h4>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    {% if history %}
+                        {% for log in history %}
+                            <div style="font-size: 13px; color: #4b5563; padding-left: 10px; border-left: 2px solid #e5e7eb;">
+                                <p style="margin: 0;">
+                                    <strong>{{ log.user.first_name }} {{ log.user.last_name }}</strong> 
+                                    {{ log.action }}
+                                </p>
+                                <p style="margin: 2px 0 0 0; font-size: 11px; color: #9ca3af;">{{ log.created_at|date:"M d, Y g:i A" }}</p>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p style="margin: 0; color: #9ca3af; font-style: italic;">No history available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Task Metadata -->
+        <div style="flex: 1; overflow-y: auto; padding: 20px; background: #f9fafb;">
+            <h4 style="margin: 0 0 16px 0; color: #1f2937; font-weight: 600;">Details</h4>
+
+            <!-- Status -->
+            <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Status</p>
+                <p style="margin: 0; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #1f2937; font-weight: 500;">{{ task.get_status_display }}</p>
+            </div>
+
+            <!-- Assigned To -->
+            <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Assigned To</p>
+                <p style="margin: 0; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #1f2937; font-weight: 500;">
+                    {{ task.assigned_to.first_name }} {{ task.assigned_to.last_name }}
+                </p>
+            </div>
+
+            <!-- Deadline -->
+            <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Deadline</p>
+                <p style="margin: 0; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #1f2937; font-weight: 500;">
+                    {% if task.deadline %}
+                        {{ task.deadline|date:"M d, Y H:i" }}
+                        {% if task.is_overdue %}
+                            <span style="color: #dc2626; font-weight: bold; margin-left: 8px;">(Overdue)</span>
+                        {% endif %}
+                    {% else %}
+                        <span style="color: #9ca3af; font-style: italic;">No deadline set</span>
+                    {% endif %}
+                </p>
+            </div>
+
+            <!-- Task Type -->
+            <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Type</p>
+                <p style="margin: 0; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #1f2937; font-weight: 500;">
+                    {% if task.task_type == 'story' %}📖 Story{% elif task.task_type == 'defect' %}🐛 Defect{% elif task.task_type == 'subtask' %}↳ Subtask{% else %}📌 Task{% endif %}
+                </p>
+            </div>
+
+            <!-- Created At -->
+            <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Created At</p>
+                <p style="margin: 0; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #1f2937; font-weight: 500;">
+                    {{ task.created_at|date:"M d, Y" }}
+                </p>
+            </div>
+
+            <!-- Updated At -->
+            <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Updated At</p>
+                <p style="margin: 0; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #1f2937; font-weight: 500;">
+                    {{ task.updated_at|date:"M d, Y" }}
+                </p>
+            </div>
+
+            <!-- Parent Story (if subtask) -->
+            {% if task.task_type == 'subtask' and task.parent_story %}
+                <div style="margin-bottom: 20px;">
+                    <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Parent Story</p>
+                    <a href="{% url 'tasks:task_detail_panel' task.parent_story.id %}" style="display: block; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #6366f1; font-weight: 500; text-decoration: none;">
+                        📖 {{ task.parent_story.title }}
+                    </a>
+                </div>
+            {% endif %}
+
+            <!-- Linked Story (if defect) -->
+            {% if task.task_type == 'defect' and task.linked_story %}
+                <div style="margin-bottom: 20px;">
+                    <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Linked Story</p>
+                    <a href="{% url 'tasks:task_detail_panel' task.linked_story.id %}" style="display: block; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #6366f1; font-weight: 500; text-decoration: none;">
+                        📖 {{ task.linked_story.title }}
+                    </a>
+                </div>
+            {% endif %}
+
+            <!-- Task ID -->
+            <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 6px 0; font-size: 12px; color: #6b7280; text-transform: uppercase; font-weight: 600;">Task ID</p>
+                <p style="margin: 0; padding: 8px 12px; background: white; border: 1px solid #e5e7eb; border-radius: 6px; color: #1f2937; font-weight: 500; font-family: monospace;">
+                    #{{ task.id }}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.task-detail-panel {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: white;
+}
+</style>

@@ -1,0 +1,367 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h1 class="page-title">Edit Task</h1>
+
+<div class="form-card" style="max-width: 600px;">
+    <div style="margin-bottom: 20px; padding: 12px; background: #f0f4ff; border-left: 4px solid #6366f1; border-radius: 8px; display: flex; align-items: center; gap: 12px;">
+        <div style="font-size: 28px;">
+            {% if task.task_type == 'story' %}📖{% elif task.task_type == 'defect' %}🐛{% elif task.task_type == 'subtask' %}↳{% else %}📌{% endif %}
+        </div>
+        <div>
+            <p style="margin: 0; color: #6b7280; font-size: 12px; text-transform: uppercase; font-weight: 600;">{{ task.get_task_type_display }}</p>
+            <p style="margin: 4px 0 0 0; color: #1f2937; font-weight: 600;">{{ task.title }}</p>
+        </div>
+    </div>
+
+    <form method="POST" action="{% url 'tasks:edit_task' task.id %}">
+        {% csrf_token %}
+
+        <div class="mb-3">
+            <label for="id_title" class="form-label">Title</label>
+            <input type="text" class="form-control" id="id_title" name="title" required maxlength="200" placeholder="Enter task title" value="{{ task.title }}"
+
+        <div class="mb-3">
+            <label for="id_description" class="form-label">Description</label>
+            <textarea class="form-control" id="id_description" name="description" rows="4" placeholder="Describe the task" {% if not is_manager %}disabled{% endif %}>{{ task.description }}</textarea>
+        </div>
+        <div class="mb-3">
+            <label for="id_status" class="form-label">Status</label>
+            <select class="form-control" id="id_status" name="status" required>
+                {% for value, label in status_choices|default:'' %}
+                    <option value="{{ value }}" {% if task.status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="id_priority" class="form-label">Priority</label>
+            <select class="form-control" id="id_priority" name="priority" required {% if not is_manager %}disabled{% endif %}>
+                <option value="low" {% if task.priority == 'low' %}selected{% endif %}>🔵 Low Priority</option>
+                <option value="medium" {% if task.priority == 'medium' %}selecte<k=if %}>🟡 High Priority</option>
+                <option value="urgent" {% if task.priority == 'urgent' %}selected{% endif %}>🟠 Urgent</option>
+                <option value="critical" {% if task.priority == 'critical' %}selected{% endif %}>🔴 Critical</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="deadline" class="form-label">Deadline</label>
+            <input type="datetime-local" 
+                   class="form-control" 
+                   id="deadline" 
+                   name="deadline" 
+                   value="{{ task.deadline|date:'Y-m-d\TH:i' }}"
+                   {% if not is_manager %}disabled{% endif %}>
+            {% if not is_manager %}
+                <small class="text-muted">Only Managers can 
+        <div class="mb-3">
+            <label for="id_assigned_to" class="form-label">Assigned To</label>
+            <select class="form-control" id="id_assigned_to" name="assigned_to" required {% if not is_manager %}disabled{% endif %}>
+                {% for emp in employee %}
+                    <option value="{{ emp.email_id }}" {% if task.assigned_to.email_id == emp.email_id %}selected{% endif %}>
+                        {{ emp.first_name }} {{ emp.last_name }}
+                    </option>
+                {% endfor %}l
+        </div>
+
+        <div class="action-row">
+            <a href="{% url 'tasks:home' %}" class="btn btn-secondary btn-pill btn-pill-sm">Cancel</a>
+            <button type="submit" class="btn btn-primary btn-pill btn-pill-sm">
+                <span class="btn-icon">✅</span>
+                <span class="btn-label">Update Task</span>
+            </button>
+        </div>
+    </form>
+
+    <!-- Archive Form (outside edit form) -->
+    {% for group in request.user.groups.all %}
+        {% if group.name == 'Manager' %}
+        <div style="margin-top: 20px; padding: 15px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px;">
+            <p style="margin: 0 0 12px 0; color: #856404; font-size: 14px;">
+                Manager Actions:
+            </p>
+            <button type="button" id="archiveBtn" class="btn btn-danger btn-pill btn-pill-sm" title="Archive this {% if task.task_type == 'story' %}story{% else %}task{% endif %}" onclick="showArchiveModal()">
+                <span class="btn-icon">📦</span>
+                <span class="btn-label">{% if task.is_archived %}Unarchive{% else %}Archive{% endif %}</span>
+            </button>
+        </div>
+        {% endif %}
+    {% endfor %}
+
+    <!-- Archive Modal -->
+    <div id="archiveModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: #fff3cd; border: 1px solid #ffc107; border-radius: 12px; padding: 30px; max-width: 500px; box-shadow: 0 10px 40px rgba(0,0,0,0.2);">
+            <div style="text-align: center; margin-bottom: 20px;">
+                <div style="font-size: 48px; margin-bottom: 15px;">📦</div>
+                <h2 style="margin: 0 0 10px 0; color: #856404;">
+                    {% if task.is_archived %}
+                    Unarchive Task
+                    {% else %}
+                    Archive Task
+                    {% endif %}
+                </h2>
+                <p style="margin: 0; color: #856404; font-size: 16px;">
+                    <strong>{{ task.title }}</strong>
+                </p>
+            </div>
+
+            <form id="archiveForm" method="POST" action="{% url 'tasks:archive_task' task.id %}">
+                {% csrf_token %}
+                
+                {% if not task.is_archived %}
+                <div style="margin-bottom: 20px;">
+                    <label for="archive_reason" style="display: block; margin-bottom: 8px; color: #856404; font-weight: 600;">
+                        Reason for Archiving <span style="color: #dc2626;">*</span>
+                    </label>
+                    <textarea 
+                        id="archive_reason" 
+                        name="archive_reason" 
+                        class="form-control" 
+                        rows="4" 
+                        placeholder="Please provide a reason for archiving this task..." 
+                        style="background-color: white; border: 1px solid #ffc107; border-radius: 8px; padding: 12px; font-family: inherit;"
+                        required
+                    ></textarea>
+                </div>
+                {% endif %}
+
+                <p style="color: #856404; margin-bottom: 20px; font-size: 14px;">
+                    {% if task.is_archived %}
+                    Are you sure you want to unarchive this task?
+                    {% else %}
+                    Are you sure you want to archive this task?
+                    {% endif %}
+                </p>
+
+                <div style="display: flex; gap: 12px; justify-content: center;">
+                    <button type="button" class="btn btn-secondary btn-pill" style="padding: 10px 24px;" onclick="closeArchiveModal()">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn btn-warning btn-pill" style="padding: 10px 24px; background-color: #ffc107; color: #000; border: 1px solid #ffc107;">
+                        {% if task.is_archived %}
+                        Unarchive
+                        {% else %}
+                        Archive
+                        {% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function showArchiveModal() {
+            document.getElementById('archiveModal').style.display = 'flex';
+            // Focus on reason field if it exists
+            const reasonField = document.getElementById('archive_reason');
+            if (reasonField) {
+                reasonField.focus();
+            }
+        }
+
+        function closeArchiveModal() {
+            document.getElementById('archiveModal').style.display = 'none';
+            // Clear the reason field
+            const reasonField = document.getElementById('archive_reason');
+            if (reasonField) {
+                reasonField.value = '';
+            }
+        }
+
+        // Close modal when clicking outside of it
+        document.getElementById('archiveModal').addEventListener('click', function(event) {
+            if (event.target === this) {
+                closeArchiveModal();
+            }
+        });
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeArchiveModal();
+            }
+        });
+    </script>
+</div>
+
+<!-- Subtasks Section (only show for stories) -->
+<div style="margin-top: 40px; max-width: 600px; margin-left: auto; margin-right: auto;">
+    {% if task.task_type == 'story' %}
+        <h2 style="margin-bottom: 20px; font-size: 24px; font-weight: 700;">Subtasks</h2>
+        {% if task.subtasks.all %}
+            <div class="card" style="overflow: hidden; padding: 0;">
+                <table class="task-table" style="width: 100%; margin: 0;">
+                    <thead>
+                        <tr>
+                            <th>Subtask Title</th>
+                            <th>Status</th>
+                            <th>Assigned To</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for subtask in task.subtasks.all %}
+                            <tr>
+                                <td><strong>{{ subtask.title }}</strong></td>
+                                <td>
+                                    <span style="padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
+                                        {% if subtask.status == 'done' %}background: #d1fae5; color: #065f46;
+                                        {% elif subtask.status == 'in_progress' %}background: #fef3c7; color: #92400e;
+                                        {% else %}background: #fecaca; color: #991b1b;
+                                        {% endif %}">
+                                        {{ subtask.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>{{ subtask.assigned_to.first_name }} {{ subtask.assigned_to.last_name }}</td>
+                                <td>
+                                    <a href="{% url 'tasks:edit_task' subtask.id %}" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;">Edit</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p style="color: #6b7280; font-style: italic; margin-bottom: 20px;">No subtasks created yet.</p>
+        {% endif %}
+
+        <div style="margin-top: 20px;">
+            <a href="{% url 'tasks:add_subtask' task.id %}" class="btn btn-primary btn-pill btn-pill-sm">
+                <span class="btn-icon">➕</span>
+                <span class="btn-label">Add Subtask</span>
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Linked Defects Section (only show for stories) -->
+{% if task.task_type == 'story' and task.defects.all %}
+<div style="margin-top: 40px; max-width: 600px; margin-left: auto; margin-right: auto;">
+    <h2 style="margin-bottom: 20px; font-size: 24px; font-weight: 700;">Linked Defects</h2>
+    <div class="card" style="overflow: hidden; padding: 0;">
+        <table class="task-table" style="width: 100%; margin: 0;">
+            <thead>
+                <tr>
+                    <th>Defect Title</th>
+                    <th>Status</th>
+                    <th>Assigned To</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for defect in task.defects.all %}
+                    <tr>
+                        <td><strong>{{ defect.title }}</strong></td>
+                        <td>
+                            <span style="padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
+                                {% if defect.status == 'done' %}background: #d1fae5; color: #065f46;
+                                {% elif defect.status == 'in_progress' %}background: #fef3c7; color: #92400e;
+                                {% else %}background: #fecaca; color: #991b1b;
+                                {% endif %}">
+                                {{ defect.get_status_display }}
+                            </span>
+                        </td>
+                        <td>{{ defect.assigned_to.first_name }} {{ defect.assigned_to.last_name }}</td>
+                        <td>
+                            <a href="{% url 'tasks:edit_task' defect.id %}" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;">Edit</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Comments Section -->
+<div style="margin-top: 40px; max-width: 600px; margin-left: auto; margin-right: auto;">
+    <h2 style="margin-bottom: 20px; font-size: 24px; font-weight: 700;">💬 Comments</h2>
+    
+    <!-- Add Comment Form -->
+    <div class="card" style="padding: 20px; margin-bottom: 20px; background: #f9fafb; border: 1px solid #e5e7eb;">
+        <form method="POST" action="{% url 'tasks:add_comment' task.id %}">
+            {% csrf_token %}
+            <div class="mb-3">
+                <textarea class="form-control" name="content" rows="3" placeholder="Add a comment..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-pill btn-pill-sm">
+                <span class="btn-icon">💬</span>
+                <span class="btn-label">Post Comment</span>
+            </button>
+        </form>
+    </div>
+    
+    <!-- Comments List (scrollable) -->
+    <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow-y: auto; max-height: 500px; padding: 0;">
+        {% if task.comments.all %}
+            {% for comment in task.comments.all %}
+                <div style="padding: 16px; border-bottom: 1px solid #e5e7eb; background: white;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                        <div>
+                            <p style="margin: 0; font-weight: 600; color: #1f2937;">{{ comment.commented_by.first_name }} {{ comment.commented_by.last_name }}</p>
+                            <p style="margin: 4px 0 0 0; font-size: 12px; color: #6b7280;">
+                                {{ comment.created_at|date:"M d, Y \a\t g:i A" }}
+                                {% if comment.created_at != comment.updated_at %}
+                                    <span style="color: #9ca3af;"> (edited)</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                        <!-- Edit and Delete buttons (show only for comment author) -->
+                        {% if request.user.email == comment.commented_by.email_id %}
+                            <div style="display: flex; gap: 8px;">
+                                <button class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;" onclick="editComment({{ comment.id }})">✏️ Edit</button>
+                                <form method="POST" action="{% url 'tasks:delete_comment' comment.id %}" style="display: inline; margin: 0;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;" onclick="return confirm('Delete this comment?')">🗑️ Delete</button>
+                                </form>
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Comment Content or Edit Form -->
+                    <div id="comment-view-{{ comment.id }}">
+                        <p style="margin: 0; color: #374151; line-height: 1.6;">{{ comment.content }}</p>
+                    </div>
+                    
+                    <div id="comment-edit-{{ comment.id }}" style="display: none;">
+                        <form method="POST" action="{% url 'tasks:edit_comment' comment.id %}" style="margin: 0;">
+                            {% csrf_token %}
+                            <textarea class="form-control" name="content" rows="2" style="margin-bottom: 8px;">{{ comment.content }}</textarea>
+                            <div style="display: flex; gap: 8px;">
+                                <button type="submit" class="btn btn-primary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;">Save</button>
+                                <button type="button" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;" onclick="cancelEdit({{ comment.id }})">Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div style="padding: 20px; text-align: center; color: #6b7280;">
+                <p style="margin: 0; font-style: italic;">No comments yet. Be the first to comment!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function editComment(commentId) {
+    document.getElementById('comment-view-' + commentId).style.display = 'none';
+    document.getElementById('comment-edit-' + commentId).style.display = 'block';
+}
+
+function cancelEdit(commentId) {
+    document.getElementById('comment-view-' + commentId).style.display = 'block';
+    document.getElementById('comment-edit-' + commentId).style.display = 'none';
+}
+
+// Auto-scroll to bottom when page loads to show latest comments
+window.addEventListener('load', function() {
+    const commentContainer = document.querySelector('[style*="max-height: 500px"]');
+    if (commentContainer) {
+        commentContainer.scrollTop = commentContainer.scrollHeight;
+    }
+});
+</script>
+
+{% endblock %}

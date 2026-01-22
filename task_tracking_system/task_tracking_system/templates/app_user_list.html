@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header" style="display:flex; align-items:center; justify-content:space-between;">
+    <h1 class="page-title">Users</h1>
+    <div class="header-actions">
+        <a href="{% url 'tasks:create_user' %}" class="btn btn-primary btn-pill btn-pill-sm">➕ <span class="btn-label">Create User</span></a>
+    </div>
+</div>
+
+    <div class="card" style="padding: 18px;">
+    <table class="task-table" style="width:100%">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Username</th>
+                <th>Full Name</th>
+                <th>Email</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in app_users %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td><a href="{% url 'tasks:user_details' user.id %}">{{ user.username }}</a></td>
+                <td>{{ user.first_name }} {{ user.last_name }}</td>
+                <td>{{ user.email_id }}</td>
+                <td style="text-align: right;">
+                    <a href="{% url 'tasks:user_details' user.id %}" class="btn btn-secondary btn-pill btn-pill-sm">View</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5">No users yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <!-- Responsive stacked cards for small screens -->
+    <div class="responsive-cards">
+        {% for user in app_users %}
+            <div class="responsive-card">
+                <div class="meta">
+                    <strong>{{ user.first_name }} {{ user.last_name }}</strong>
+                    <div class="muted">{{ user.email_id }}</div>
+                </div>
+                <div class="actions">
+                    <a href="{% url 'tasks:user_details' user.id %}" class="btn btn-secondary btn-icon-only" title="View user" aria-label="View user {{ user.first_name }} {{ user.last_name }}"><span class="btn-icon">👁️</span></a>
+                </div>
+            </div>
+        {% empty %}
+            <p>No users yet.</p>
+        {% endfor %}
+    </div>
+</div>
+
+{% endblock %}

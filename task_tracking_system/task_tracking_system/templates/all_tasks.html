@@ -1,0 +1,530 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div style="display: flex; height: calc(100vh - 100px); gap: 0;" id="splitContainer">
+    <!-- Left Panel: Kanban Board -->
+    <div id="leftPanel" style="flex: 1.5; display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid #e5e7eb; min-width: 300px;">
+        <div style="padding: 20px; border-bottom: 1px solid #e5e7eb; background: white; display: flex; justify-content: space-between; align-items: center;">
+            <h1 class="page-title" style="margin: 0;">Kanban Board</h1>
+            <div>
+                <select id="assigneeFilter" onchange="filterTasks()" style="padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 20px; margin-right: 12px; font-size: 14px; background-color: white; cursor: pointer;">
+                    <option value="">All Assignees</option>
+                    {% for emp in employees %}
+                        <option value="{{ emp.first_name }} {{ emp.last_name }}">{{ emp.first_name }} {{ emp.last_name }}</option>
+                    {% endfor %}
+                </select>
+                <select id="priorityFilter" onchange="filterTasks()" style="padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 20px; margin-right: 12px; font-size: 14px; background-color: white; cursor: pointer;">
+                    <option value="">All Priorities</option>
+                    <option value="critical">Critical</option>
+                    <option value="urgent">Urgent</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+                <input type="text" id="taskSearchInput" placeholder="Search tasks..." style="padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 20px; margin-right: 12px; width: 200px; font-size: 14px;" onkeyup="filterTasks()">
+                <button id="viewToggleBtn" class="btn btn-secondary btn-pill btn-pill-sm" onclick="toggleView()" style="margin-right: 8px;">
+                    <span class="btn-icon">📄</span>
+                    <span class="btn-label">Table View</span>
+                </button>
+                <a href="{% url 'tasks:add_task' %}" class="btn btn-primary btn-pill btn-pill-sm">+ <span class="btn-label">Add New Task</span></a>
+                {% for group in request.user.groups.all %}
+                    {% if group.name == 'Manager' %}
+                        <a href="{% url 'tasks:archived_task_list' %}" class="btn btn-secondary btn-pill btn-pill-sm">
+                            <span class="btn-icon">📦</span>
+                            <span class="btn-label">Archived Tasks</span>
+                        </a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="flex: 1; overflow-x: auto; padding: 20px; background: #f3f4f6;">
+            <div class="kanban-board" id="kanbanBoard" style="display: flex; gap: 20px; min-width: min-content;">
+                <!-- Todo Section -->
+                <div class="kanban-column" style="flex: 0 0 280px;">
+                    <div class="kanban-header todo-header">
+                        <h3>📋 Todo</h3>
+                    </div>
+                    <div class="kanban-body" data-status="todo" ondrop="dropHandler(event)" ondragover="dragoverHandler(event)">
+                        {% for task in tasks %}
+                            {% if task.status == 'todo' %}
+                                <div class="kanban-card" id="issue-{{ task.id }}" draggable="true" ondragstart="dragstartHandler(event)" data-id="{{ task.id }}" onclick="loadTaskDetail({{ task.id }})" style="position: relative; cursor: pointer;">
+                                    <div style="position: absolute; top: 12px; right: 12px; font-size: 20px; opacity: 0.6;" title="{% if task.task_type == 'story' %}Story{% elif task.task_type == 'defect' %}Defect{% elif task.task_type == 'subtask' %}Subtask{% else %}Task{% endif %}">
+                                        {% if task.task_type == 'story' %}📖{% elif task.task_type == 'defect' %}🐛{% elif task.task_type == 'subtask' %}↳{% else %}📌{% endif %}
+                                    </div>
+                                    <h4>{{ task.title }}</h4>
+                                    <p>{{ task.description|truncatewords:15 }}</p>
+                                    <div class="card-footer">
+                                        <a href="{% url 'tasks:edit_task' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" title="Edit task" onclick="event.stopPropagation();">
+                                            <span class="btn-icon">✏️</span>
+                                        </a>
+                                        <span class="priority-badge priority-{{ task.priority }}" title="Priority: {{ task.get_priority_display }}" style="margin: 0 4px;">
+                                            {% if task.priority == 'critical' %}🔴{% elif task.priority == 'urgent' %}🟠{% elif task.priority == 'high' %}🟡{% elif task.priority == 'medium' %}🟢{% else %}🔵{% endif %}
+                                        </span>
+                                        {% if task.deadline %}
+                                            <span title="Deadline: {{ task.deadline|date:'M d, Y' }}" style="font-size: 12px; color: #6b7280; margin: 0 4px; {% if task.is_overdue %}color: #dc2626; font-weight: bold;{% endif %}">
+                                                📅 {{ task.deadline|date:"M d" }}
+                                            </span>
+                                        {% endif %}
+                                        {% if task.assigned_to %}
+                                            <div class="assignee-avatar" title="{{ task.assigned_to.first_name }} {{ task.assigned_to.last_name }}">
+                                                {{ task.assigned_to.first_name|first }}{{ task.assigned_to.last_name|first }}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- In Progress Section -->
+                <div class="kanban-column" style="flex: 0 0 280px;">
+                    <div class="kanban-header progress-header">
+                        <h3>⏳ In Progress</h3>
+                    </div>
+                    <div class="kanban-body" data-status="in_progress" ondrop="dropHandler(event)" ondragover="dragoverHandler(event)">
+                        {% for task in tasks %}
+                            {% if task.status == 'in_progress' %}
+                                <div class="kanban-card" id="issue-{{ task.id }}" draggable="true" ondragstart="dragstartHandler(event)" data-id="{{ task.id }}" onclick="loadTaskDetail({{ task.id }})" style="position: relative; cursor: pointer;">
+                                    <div style="position: absolute; top: 12px; right: 12px; font-size: 20px; opacity: 0.6;" title="{% if task.task_type == 'story' %}Story{% elif task.task_type == 'defect' %}Defect{% elif task.task_type == 'subtask' %}Subtask{% else %}Task{% endif %}">
+                                        {% if task.task_type == 'story' %}📖{% elif task.task_type == 'defect' %}🐛{% elif task.task_type == 'subtask' %}↳{% else %}📌{% endif %}
+                                    </div>
+                                    <h4>{{ task.title }}</h4>
+                                    <p>{{ task.description|truncatewords:15 }}</p>
+                                    <div class="card-footer">
+                                        <a href="{% url 'tasks:edit_task' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" title="Edit task" onclick="event.stopPropagation();">
+                                            <span class="btn-icon">✏️</span>
+                                        </a>
+                                        <span class="priority-badge priority-{{ task.priority }}" title="Priority: {{ task.get_priority_display }}" style="margin: 0 4px;">
+                                            {% if task.priority == 'critical' %}🔴{% elif task.priority == 'urgent' %}🟠{% elif task.priority == 'high' %}🟡{% elif task.priority == 'medium' %}🟢{% else %}🔵{% endif %}
+                                        </span>
+                                        {% if task.deadline %}
+                                            <span title="Deadline: {{ task.deadline|date:'M d, Y' }}" style="font-size: 12px; color: #6b7280; margin: 0 4px; {% if task.is_overdue %}color: #dc2626; font-weight: bold;{% endif %}">
+                                                📅 {{ task.deadline|date:"M d" }}
+                                            </span>
+                                        {% endif %}
+                                        {% if task.assigned_to %}
+                                            <div class="assignee-avatar" title="{{ task.assigned_to.first_name }} {{ task.assigned_to.last_name }}">
+                                                {{ task.assigned_to.first_name|first }}{{ task.assigned_to.last_name|first }}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Review Section -->
+                <div class="kanban-column" style="flex: 0 0 280px;">
+                    <div class="kanban-header review-header">
+                        <h3>👀 Review</h3>
+                    </div>
+                    <div class="kanban-body" data-status="review" ondrop="dropHandler(event)" ondragover="dragoverHandler(event)">
+                        {% for task in tasks %}
+                            {% if task.status == 'review' %}
+                                <div class="kanban-card" id="issue-{{ task.id }}" draggable="true" ondragstart="dragstartHandler(event)" data-id="{{ task.id }}" onclick="loadTaskDetail({{ task.id }})" style="position: relative; cursor: pointer;">
+                                    <div style="position: absolute; top: 12px; right: 12px; font-size: 20px; opacity: 0.6;" title="{% if task.task_type == 'story' %}Story{% elif task.task_type == 'defect' %}Defect{% elif task.task_type == 'subtask' %}Subtask{% else %}Task{% endif %}">
+                                        {% if task.task_type == 'story' %}📖{% elif task.task_type == 'defect' %}🐛{% elif task.task_type == 'subtask' %}↳{% else %}📌{% endif %}
+                                    </div>
+                                    <h4>{{ task.title }}</h4>
+                                    <p>{{ task.description|truncatewords:15 }}</p>
+                                    <div class="card-footer">
+                                        <a href="{% url 'tasks:edit_task' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" title="Edit task" onclick="event.stopPropagation();">
+                                            <span class="btn-icon">✏️</span>
+                                        </a>
+                                        <span class="priority-badge priority-{{ task.priority }}" title="Priority: {{ task.get_priority_display }}" style="margin: 0 4px;">
+                                            {% if task.priority == 'critical' %}🔴{% elif task.priority == 'urgent' %}🟠{% elif task.priority == 'high' %}🟡{% elif task.priority == 'medium' %}🟢{% else %}🔵{% endif %}
+                                        </span>
+                                        {% if task.deadline %}
+                                            <span title="Deadline: {{ task.deadline|date:'M d, Y' }}" style="font-size: 12px; color: #6b7280; margin: 0 4px; {% if task.is_overdue %}color: #dc2626; font-weight: bold;{% endif %}">
+                                                📅 {{ task.deadline|date:"M d" }}
+                                            </span>
+                                        {% endif %}
+                                        {% if task.assigned_to %}
+                                            <div class="assignee-avatar" title="{{ task.assigned_to.first_name }} {{ task.assigned_to.last_name }}">
+                                                {{ task.assigned_to.first_name|first }}{{ task.assigned_to.last_name|first }}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Done Section -->
+                <div class="kanban-column" style="flex: 0 0 280px;">
+                    <div class="kanban-header done-header">
+                        <h3>✅ Done</h3>
+                    </div>
+                    <div class="kanban-body" data-status="done" ondrop="dropHandler(event)" ondragover="dragoverHandler(event)">
+                        {% for task in tasks %}
+                            {% if task.status == 'done' %}
+                                <div class="kanban-card" id="issue-{{ task.id }}" draggable="true" ondragstart="dragstartHandler(event)" data-id="{{ task.id }}" onclick="loadTaskDetail({{ task.id }})" style="position: relative; cursor: pointer;">
+                                    <div style="position: absolute; top: 12px; right: 12px; font-size: 20px; opacity: 0.6;" title="{% if task.task_type == 'story' %}Story{% elif task.task_type == 'defect' %}Defect{% elif task.task_type == 'subtask' %}Subtask{% else %}Task{% endif %}">
+                                        {% if task.task_type == 'story' %}📖{% elif task.task_type == 'defect' %}🐛{% elif task.task_type == 'subtask' %}↳{% else %}📌{% endif %}
+                                    </div>
+                                    <h4>{{ task.title }}</h4>
+                                    <p>{{ task.description|truncatewords:15 }}</p>
+                                    <div class="card-footer">
+                                        <a href="{% url 'tasks:edit_task' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" title="Edit task" onclick="event.stopPropagation();">
+                                            <span class="btn-icon">✏️</span>
+                                        </a>
+                                        <span class="priority-badge priority-{{ task.priority }}" title="Priority: {{ task.get_priority_display }}" style="margin: 0 4px;">
+                                            {% if task.priority == 'critical' %}🔴{% elif task.priority == 'urgent' %}🟠{% elif task.priority == 'high' %}🟡{% elif task.priority == 'medium' %}🟢{% else %}🔵{% endif %}
+                                        </span>
+                                        {% if task.deadline %}
+                                            <span title="Deadline: {{ task.deadline|date:'M d, Y' }}" style="font-size: 12px; color: #6b7280; margin: 0 4px;">
+                                                📅 {{ task.deadline|date:"M d" }}
+                                            </span>
+                                        {% endif %}
+                                        {% if task.assigned_to %}
+                                            <div class="assignee-avatar" title="{{ task.assigned_to.first_name }} {{ task.assigned_to.last_name }}">
+                                                {{ task.assigned_to.first_name|first }}{{ task.assigned_to.last_name|first }}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table View (Hidden by default) -->
+            <div id="tableView" style="display: none; width: 100%;">
+                <div class="card" style="padding: 0; overflow: hidden; border: none; box-shadow: none; background: transparent;">
+                    <table class="task-table" style="width: 100%; margin: 0; background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Priority</th>
+                                <th>Title</th>
+                                <th>Status</th>
+                                <th>Deadline</th>
+                                <th>Assigned To</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for task in tasks %}
+                            <tr onclick="loadTaskDetail({{ task.id }})" style="cursor: pointer;">
+                                <td>
+                                    <span title="{{ task.get_task_type_display }}">
+                                        {% if task.task_type == 'story' %}📖{% elif task.task_type == 'defect' %}🐛{% elif task.task_type == 'subtask' %}↳{% else %}📌{% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="priority-badge priority-{{ task.priority }}">
+                                        {{ task.get_priority_display }}
+                                    </span>
+                                </td>
+                                <td><strong>{{ task.title }}</strong></td>
+                                <td>
+                                    <span class="status-badge {% if task.status == 'todo' %}todo{% elif task.status == 'in_progress' %}progress{% elif task.status == 'review' %}review{% elif task.status == 'done' %}done{% endif %}">
+                                        {{ task.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if task.deadline %}
+                                        <span {% if task.is_overdue %}style="color: #dc2626; font-weight: bold;"{% endif %}>
+                                            {{ task.deadline|date:"M d" }}
+                                        </span>
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if task.assigned_to %}
+                                        {{ task.assigned_to.first_name }} {{ task.assigned_to.last_name }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{% url 'tasks:edit_task' task.id %}" class="btn btn-primary btn-pill btn-pill-sm" onclick="event.stopPropagation();">
+                                        ✏️
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resizer Handle -->
+    <div id="resizer" style="width: 6px; background: linear-gradient(90deg, #e5e7eb 0%, #d1d5db 50%, #e5e7eb 100%); cursor: col-resize; transition: background 0.2s, opacity 0.2s; user-select: none; opacity: 0; pointer-events: none;" title="Drag to resize panels"></div>
+
+    <!-- Right Panel: Task Detail (hidden by default) -->
+    <div id="rightPanel" style="flex: 1.2; overflow: hidden; display: none; background: white; min-width: 300px;">
+        <div style="height: 100%; display: flex; align-items: center; justify-content: center; color: #9ca3af;">
+            <p style="margin: 0;">Select a task to view details</p>
+        </div>
+    </div>
+</div><script>
+// Get CSRF token from cookie
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Column Resizing
+let isResizing = false;
+let currentResizer = null;
+let startX = 0;
+let startFlex = 0;
+
+document.querySelectorAll('.kanban-resizer').forEach(resizer => {
+    resizer.addEventListener('mousedown', (e) => {
+        isResizing = true;
+        currentResizer = resizer;
+        startX = e.clientX;
+        const column = resizer.parentElement;
+        startFlex = parseFloat(window.getComputedStyle(column).flexGrow) || 1;
+        document.body.style.cursor = 'col-resize';
+    });
+});
+
+document.addEventListener('mousemove', (e) => {
+    if (!isResizing || !currentResizer) return;
+    
+    const column = currentResizer.parentElement;
+    const diff = e.clientX - startX;
+    const newFlex = Math.max(0.5, startFlex + (diff / 300));
+    column.style.flex = newFlex;
+});
+
+document.addEventListener('mouseup', () => {
+    isResizing = false;
+    currentResizer = null;
+    document.body.style.cursor = 'default';
+});
+
+function dragstartHandler(ev) {
+    const card = ev.target.closest('.kanban-card') || ev.target;
+    ev.dataTransfer.setData('text/plain', card.id);
+    ev.dataTransfer.effectAllowed = 'move';
+    card.classList.add('dragging');
+}
+
+function dragoverHandler(ev) {
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = 'move';
+}
+
+function dropHandler(ev) {
+    ev.preventDefault();
+
+    const dropZone = ev.currentTarget;
+    const data = ev.dataTransfer.getData('text/plain');
+    const card = document.getElementById(data);
+    if (!card || !dropZone) return;
+
+    const newStatus = dropZone.dataset.status;
+
+    // Optimistically move in the DOM
+    dropZone.appendChild(card);
+    card.classList.remove('dragging');
+
+    // Send POST to server
+    const csrftoken = getCookie('csrftoken');
+    const issueId = card.dataset.id;
+    const url = `/update_status/${issueId}/`;
+
+    const body = new URLSearchParams();
+    body.append('status', newStatus);
+
+    fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': csrftoken
+        },
+        body: body.toString()
+    }).then(async (resp) => {
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            console.error('Failed to update status', err);
+            alert('Could not update status on server. Reloading page to sync.');
+            window.location.reload();
+        }
+    }).catch((err) => {
+        console.error('Network error updating status', err);
+        alert('Network error updating status. Reloading to sync.');
+        window.location.reload();
+    });
+}
+
+// Remove dragging class on dragend
+document.addEventListener('dragend', function (e) {
+    const card = e.target.closest ? e.target.closest('.kanban-card') : null;
+    if (card) card.classList.remove('dragging');
+});
+
+// Load task detail panel on card click
+function loadTaskDetail(taskId) {
+    const panel = document.getElementById('rightPanel');
+    const resizer = document.getElementById('resizer');
+    
+    panel.innerHTML = '<div style="padding: 20px; text-align: center;">Loading...</div>';
+    panel.style.display = 'flex';
+    panel.style.flexDirection = 'column';
+    
+    // Show resizer when opening panel
+    resizer.style.opacity = '1';
+    resizer.style.pointerEvents = 'auto';
+    
+    fetch(`/task/${taskId}/detail/`)
+        .then(response => response.text())
+        .then(html => {
+            panel.innerHTML = html;
+        })
+        .catch(error => {
+            console.error('Error loading task details:', error);
+            panel.innerHTML = '<div style="padding: 20px; color: red;">Error loading task details</div>';
+        });
+}
+
+// Close task detail panel
+function closeTaskDetail() {
+    const rightPanel = document.getElementById('rightPanel');
+    const leftPanel = document.getElementById('leftPanel');
+    const resizer = document.getElementById('resizer');
+    
+    // Hide the right panel
+    rightPanel.style.display = 'none';
+    
+    // Restore left panel to full width
+    leftPanel.style.flex = '1.5';
+    leftPanel.style.flexBasis = 'auto';
+    
+    // Reset resizer visibility
+    resizer.style.opacity = '1';
+}
+
+// Resizable Panel Logic
+document.addEventListener('DOMContentLoaded', function() {
+    const resizer = document.getElementById('resizer');
+    const leftPanel = document.getElementById('leftPanel');
+    const rightPanel = document.getElementById('rightPanel');
+    const container = document.getElementById('splitContainer');
+    
+    let isResizing = false;
+    
+    resizer.addEventListener('mousedown', function(e) {
+        if (!rightPanel.style.display || rightPanel.style.display === 'none') return;
+        isResizing = true;
+        resizer.style.background = 'linear-gradient(90deg, #6366f1 0%, #4f46e5 50%, #6366f1 100%)';
+    });
+    
+    document.addEventListener('mousemove', function(e) {
+        if (!isResizing) return;
+        
+        const containerRect = container.getBoundingClientRect();
+        const newLeftWidth = e.clientX - containerRect.left;
+        const minWidth = 300;
+        const maxLeftWidth = containerRect.width - 306 - 300; // container - resizer - minRightWidth
+        
+        if (newLeftWidth >= minWidth && newLeftWidth <= maxLeftWidth) {
+            leftPanel.style.flex = `0 0 ${newLeftWidth}px`;
+            rightPanel.style.flex = `1`;
+        }
+    });
+    
+    document.addEventListener('mouseup', function() {
+        if (isResizing) {
+            isResizing = false;
+            resizer.style.background = 'linear-gradient(90deg, #e5e7eb 0%, #d1d5db 50%, #e5e7eb 100%)';
+        }
+    });
+
+    // Check local storage for view preference
+    const savedView = localStorage.getItem('allTasksView');
+    if (savedView === 'table') {
+        toggleView();
+    }
+});
+
+function toggleView() {
+    const kanbanBoard = document.getElementById('kanbanBoard');
+    const tableView = document.getElementById('tableView');
+    const btn = document.getElementById('viewToggleBtn');
+    const title = document.querySelector('.page-title');
+    
+    if (kanbanBoard.style.display !== 'none') {
+        // Switch to Table
+        kanbanBoard.style.display = 'none';
+        tableView.style.display = 'block';
+        btn.innerHTML = '<span class="btn-icon">📊</span><span class="btn-label">Kanban Board</span>';
+        title.textContent = 'All Tasks List';
+        localStorage.setItem('allTasksView', 'table');
+    } else {
+        // Switch to Kanban
+        kanbanBoard.style.display = 'flex';
+        tableView.style.display = 'none';
+        btn.innerHTML = '<span class="btn-icon">📄</span><span class="btn-label">Table View</span>';
+        title.textContent = 'Kanban Board';
+        localStorage.setItem('allTasksView', 'kanban');
+    }
+}
+
+function filterTasks() {
+    const searchInput = document.getElementById('taskSearchInput');
+    const filter = searchInput.value.toLowerCase();
+    const assigneeSelect = document.getElementById('assigneeFilter');
+    const assigneeFilter = assigneeSelect ? assigneeSelect.value.toLowerCase() : '';
+    const prioritySelect = document.getElementById('priorityFilter');
+    const priorityFilter = prioritySelect ? prioritySelect.value.toLowerCase() : '';
+    
+    // Filter Kanban Cards
+    const kanbanCards = document.querySelectorAll('.kanban-card');
+    kanbanCards.forEach(card => {
+        const text = card.innerText.toLowerCase();
+        const avatar = card.querySelector('.assignee-avatar');
+        const assigneeName = avatar ? avatar.getAttribute('title').toLowerCase() : '';
+        const priorityBadge = card.querySelector('.priority-badge');
+        const hasPriority = priorityFilter === '' || (priorityBadge && priorityBadge.classList.contains('priority-' + priorityFilter));
+
+        if (text.includes(filter) && (assigneeFilter === '' || assigneeName === assigneeFilter) && hasPriority) {
+            card.style.display = '';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+
+    // Filter Table Rows
+    const tableRows = document.querySelectorAll('#tableView tbody tr');
+    tableRows.forEach(row => {
+        const text = row.innerText.toLowerCase();
+        const assigneeCell = row.cells[5];
+        const assigneeName = assigneeCell ? assigneeCell.innerText.trim().toLowerCase() : '';
+        const priorityCell = row.cells[1];
+        const priorityBadge = priorityCell ? priorityCell.querySelector('.priority-badge') : null;
+        const hasPriority = priorityFilter === '' || (priorityBadge && priorityBadge.classList.contains('priority-' + priorityFilter));
+
+        if (text.includes(filter) && (assigneeFilter === '' || assigneeName === assigneeFilter) && hasPriority) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+</script>
+
+{% endblock %}

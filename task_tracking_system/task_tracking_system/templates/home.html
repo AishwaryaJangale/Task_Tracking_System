@@ -1,0 +1,182 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h1 class="page-title">Dashboard</h1>
+
+<!-- Overall Stats Grid -->
+<div class="stats-grid">
+    <div class="card"> 
+        <p>Total Tasks</p>
+        <h2>{{ total_tasks }}</h2>
+    </div>
+    <div class="card"> 
+        <p>Completed</p>
+        <h2>{{ completed }}</h2>
+    </div>
+    <div class="card"> 
+        <p>In Progress</p>
+        <h2>{{ in_progress }}</h2>
+    </div>
+    <div class="card"> 
+        <p>Pending</p>
+        <h2>{{ pending }}</h2>
+    </div>
+</div>
+
+<!-- Quick Action Buttons -->
+<div style="margin: 40px 0; display: flex; gap: 12px; flex-wrap: wrap;">
+    <a href="{% url 'tasks:add_task' %}" class="btn btn-primary btn-pill btn-pill-sm">
+        <span class="btn-icon">➕</span>
+        <span class="btn-label">Create Task</span>
+    </a>
+    <a href="{% url 'tasks:create_project' %}" class="btn btn-primary btn-pill btn-pill-sm">
+        <span class="btn-icon">📁</span>
+        <span class="btn-label">Create Project</span>
+    </a>
+    <a href="{% url 'tasks:create_user' %}" class="btn btn-primary btn-pill btn-pill-sm">
+        <span class="btn-icon">👤</span>
+        <span class="btn-label">Add Team Member</span>
+    </a>
+    <a href="{% url 'tasks:project_list' %}" class="btn btn-secondary btn-pill btn-pill-sm">
+        <span class="btn-icon">📋</span>
+        <span class="btn-label">View Projects</span>
+    </a>
+</div>
+
+<!-- Recent Tasks Section -->
+<div style="margin: 40px 0;">
+    <h2 style="margin-bottom: 20px; font-size: 24px; font-weight: 700;">Recent Tasks</h2>
+    {% if recent_tasks %}
+        <div class="card" style="overflow: hidden; padding: 0;">
+            <table class="task-table" style="width: 100%; margin: 0;">
+                <thead>
+                    <tr>
+                        <th>Task Title</th>
+                        <th>Status</th>
+                        <th>Assigned To</th>
+                        <th>Created At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for task in recent_tasks %}
+                        <tr>
+                            <td><strong>{{ task.title }}</strong></td>
+                            <td>
+                                <span style="padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
+                                    {% if task.status == 'done' %}background: #d1fae5; color: #065f46;
+                                    {% elif task.status == 'in_progress' %}background: #fef3c7; color: #92400e;
+                                    {% else %}background: #fecaca; color: #991b1b;
+                                    {% endif %}">
+                                    {{ task.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ task.assigned_to.first_name }} {{ task.assigned_to.last_name }}</td>
+                            <td>{{ task.created_at|date:"M d, Y" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p style="color: #6b7280; font-style: italic;">No recent tasks.</p>
+    {% endif %}
+</div>
+
+<!-- Your Assigned Tasks Section -->
+<div style="margin: 40px 0;">
+    <h2 style="margin-bottom: 20px; font-size: 24px; font-weight: 700;">Your Assigned Tasks</h2>
+    {% if user_assigned_tasks %}
+        <div class="card" style="overflow: hidden; padding: 0;">
+            <table class="task-table" style="width: 100%; margin: 0;">
+                <thead>
+                    <tr>
+                        <th>Task Title</th>
+                        <th>Status</th>
+                        <th>Created At</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for task in user_assigned_tasks %}
+                        <tr>
+                            <td><strong>{{ task.title }}</strong></td>
+                            <td>
+                                <span style="padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
+                                    {% if task.status == 'done' %}background: #d1fae5; color: #065f46;
+                                    {% elif task.status == 'in_progress' %}background: #fef3c7; color: #92400e;
+                                    {% else %}background: #fecaca; color: #991b1b;
+                                    {% endif %}">
+                                    {{ task.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ task.created_at|date:"M d, Y" }}</td>
+                            <td>
+                                <a href="{% url 'tasks:edit_task' task.pk %}" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;">Edit</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p style="color: #6b7280; font-style: italic;">No tasks assigned to you.</p>
+    {% endif %}
+</div>
+
+<!-- Project Overview Section -->
+<div style="margin: 40px 0;">
+    <h2 style="margin-bottom: 20px; font-size: 24px; font-weight: 700;">Project Overview</h2>
+    <div class="stats-grid" style="margin-bottom: 30px;">
+        <div class="card">
+            <p>Total Projects</p>
+            <h2>{{ total_projects }}</h2>
+        </div>
+        <div class="card">
+            <p>Active Projects</p>
+            <h2>{{ active_projects }}</h2>
+        </div>
+        <div class="card">
+            <p>Archived Projects</p>
+            <h2>{{ archived_projects }}</h2>
+        </div>
+        <div class="card">
+            <p>Team Members</p>
+            <h2>{{ total_users }}</h2>
+        </div>
+    </div>
+
+    {% if recent_projects %}
+        <h3 style="margin-bottom: 15px; font-size: 18px;">Recent Projects</h3>
+        <div class="cards-grid">
+            {% for project in recent_projects %}
+                <div class="card">
+                    <h3><a href="{% url 'tasks:project_detail' project.pk %}" style="color: inherit; text-decoration: none;">{{ project.name }}</a></h3>
+                    <p style="color: #6b7280; font-size: 14px; margin-bottom: 10px;">
+                        {% if project.description %}
+                            {{ project.description|truncatewords:15 }}
+                        {% else %}
+                            No description
+                        {% endif %}
+                    </p>
+                    <div style="display: flex; gap: 8px; margin-top: 12px;">
+                        <a href="{% url 'tasks:project_detail' project.pk %}" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;">View</a>
+                        {% if not project.is_archived %}
+                            <a href="{% url 'tasks:update_project' project.pk %}" class="btn btn-secondary btn-pill btn-pill-sm" style="padding: 4px 10px; font-size: 12px;">Edit</a>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p style="color: #6b7280; font-style: italic;">No projects yet.</p>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+
+
+
+
+

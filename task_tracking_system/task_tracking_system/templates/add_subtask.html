@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h1 class="page-title">Create Subtask</h1>
+
+<div class="form-card" style="max-width: 600px;">
+    <div style="margin-bottom: 20px; padding: 16px; background: #f0f4ff; border-left: 4px solid #6366f1; border-radius: 8px;">
+        <p style="margin: 0; color: #6b7280; font-size: 14px;">Parent Story:</p>
+        <h3 style="margin: 8px 0 0 0; color: #1f2937;">{{ parent_story.title }}</h3>
+    </div>
+
+    <form method="POST" action="{% url 'tasks:add_subtask' parent_story.id %}">
+        {% csrf_token %}
+
+        <div class="mb-3">
+            <label for="id_title" class="form-label">Subtask Title</label>
+            <input type="text" class="form-control" id="id_title" name="title" required maxlength="200" placeholder="Enter subtask title">
+        </div>
+
+        <div class="mb-3">
+            <label for="id_description" class="form-label">Description</label>
+            <textarea class="form-control" id="id_description" name="description" rows="4" placeholder="Describe the subtask"></textarea>
+        </div>
+
+        <div class="mb-3">
+            <label for="id_status" class="form-label">Status</label>
+            <select class="form-control" id="id_status" name="status" required>
+                <option value="todo">📋 Todo</option>
+                <option value="in_progress">⏳ In Progress</option>
+                <option value="review">👀 Review</option>
+                <option value="done">✅ Done</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="id_priority" class="form-label">Priority</label>
+            <select class="form-control" id="id_priority" name="priority" required>
+                <option value="low">🔵 Low Priority</option>
+                <option value="medium" selected>🟢 Medium Priority</option>
+                <option value="high">🟡 High Priority</option>
+                <option value="urgent">🟠 Urgent</option>
+                <option value="critical">🔴 Critical</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="deadline" class="form-label">Deadline</label>
+            <input type="datetime-local" class="form-control" id="deadline" name="deadline">
+        </div>
+
+        <div class="mb-3">
+            <label for="id_assigned_to" class="form-label">Assigned To</label>
+            <select class="form-control" id="id_assigned_to" name="assigned_to">
+                <option value="" selected>-- Assign to Self --</option>
+                {% for emp in employee %}
+                    <option value="{{ emp.email_id }}">
+                        {{ emp.first_name }} {{ emp.last_name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="action-row">
+            <a href="{% url 'tasks:edit_task' parent_story.id %}" class="btn btn-secondary btn-pill btn-pill-sm">Cancel</a>
+            <button type="submit" class="btn btn-primary btn-pill btn-pill-sm">
+                <span class="btn-icon">✅</span>
+                <span class="btn-label">Create Subtask</span>
+            </button>
+        </div>
+    </form>
+</div>
+
+{% endblock %}

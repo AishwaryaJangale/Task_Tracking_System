@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h2>Are you sure you want to unarchive "{{ project.name }}"?</h2>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger btn-pill btn-pill-sm">Yes, unarchive it</button>
+    <a href="{% url 'tasks:archived_project_list' %}" class="btn btn-secondary btn-pill btn-pill-sm">Cancel</a>
+  </form>
+{% endblock %}

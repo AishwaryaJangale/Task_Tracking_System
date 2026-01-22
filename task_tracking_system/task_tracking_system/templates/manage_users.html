@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header" style="display:flex; align-items:center; justify-content:space-between;">
+    <h1 class="page-title">Manage Users</h1>
+    <div class="header-actions">
+        <a class="btn btn-primary btn-pill btn-pill-sm" href="{% url 'tasks:signup' %}">➕ <span class="btn-label">Create User</span></a>
+        <a class="btn btn-secondary btn-pill btn-pill-sm" href="{% url 'tasks:app_user_list' %}">👥 <span class="btn-label">User List</span></a>
+    </div>
+</div>
+
+<div class="container">
+    <div class="card" style="padding:18px;">
+        <p>Use this module to create and manage application users. Click <strong>Create User</strong> to add a new user, or <strong>User List</strong> to view all users.</p>
+    </div>
+</div>
+
+{% endblock %}

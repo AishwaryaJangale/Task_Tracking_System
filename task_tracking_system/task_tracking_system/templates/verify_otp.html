@@ -1,0 +1,15 @@
+<h2>Enter OTP</h2>
+<p>We've sent a one-time code to your phone {% if phone %}ending with <strong>{{ phone|slice:"-4:" }}</strong>{% endif %}. Enter it below.</p>
+
+<form method="post">
+  {% csrf_token %}
+  <label for="id_otp">OTP</label>
+  <input type="text" name="otp" id="id_otp" required maxlength="8" pattern="\d{4,8}"><br>
+  <button type="submit">Verify</button>
+</form>
+
+{% for message in messages %}
+  <p style="color:red;">{{ message }}</p>
+{% endfor %}
+
+<p>If you did not receive the code, please login again to request a new OTP.</p>

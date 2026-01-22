@@ -1,0 +1,132 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Task Tracking System{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <div class="navbar">
+        <a href="{% url 'tasks:home' %}" class="brand">Task Tracker System</a>
+        
+        <!-- Profile Menu on Right -->
+        <div class="navbar-profile">
+            <button class="profile-btn" onclick="toggleProfileMenu(this)">
+                <span class="profile-icon">👤</span>
+                <span class="profile-text">{{ user.username }}</span>
+                <span class="profile-dropdown-icon">▼</span>
+            </button>
+            <div class="profile-menu">
+                <div class="profile-item">
+                    <span class="profile-label">{{ user.email }}</span>
+                </div>
+                <hr style="margin: 8px 0; border: none; border-top: 1px solid rgba(255,255,255,0.2);">
+                <a href="{% url 'tasks:logout' %}" class="profile-item logout-link">
+                    🚪 Logout
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="layout-wrapper">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <!-- Dashboard Link -->
+                <div class="sidebar-item">
+                    <a href="{% url 'tasks:home' %}" class="sidebar-link {% if request.path == '/' or 'home' in request.path %}active{% endif %}">
+                        <span>📊 Dashboard</span>
+                    </a>
+                </div>
+
+                <!-- Tasks with Dropdown -->
+                <div class="sidebar-item dropdown">
+                    <button class="sidebar-link dropdown-toggle {% if 'my-tasks' in request.path or 'all-tasks' in request.path or 'add_task' in request.path or 'archived' in request.path %}active{% endif %}" onclick="toggleDropdown(this)" aria-expanded="{% if 'my-tasks' in request.path or 'all-tasks' in request.path or 'add_task' in request.path or 'archived' in request.path %}true{% else %}false{% endif %}" role="button">
+                        <span>📋 Tasks</span>
+                        <span class="dropdown-icon">▼</span>
+                    </button>
+                    <div class="dropdown-menu" aria-hidden="{% if 'my-tasks' in request.path or 'all-tasks' in request.path or 'add_task' in request.path or 'archived' in request.path %}false{% else %}true{% endif %}" {% if 'my-tasks' in request.path or 'all-tasks' in request.path or 'add_task' in request.path or 'archived' in request.path %}style="display:block"{% endif %}>
+                        <a href="{% url 'tasks:my_tasks' %}" class="dropdown-item">
+                            <span class="icon">📝</span> My Tasks
+                        </a>
+                        {% for group in request.user.groups.all %}
+                            {% if group.name == 'Manager' %}
+                        <a href="{% url 'tasks:all_tasks' %}" class="dropdown-item">
+                            <span class="icon">📊</span> All Tasks
+                        </a>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Manage User with Dropdown -->
+                {% for group in request.user.groups.all %}
+                    {% if group.name == 'Manager' %}
+                <div class="sidebar-item dropdown">
+                    <button class="sidebar-link dropdown-toggle {% if '/users' in request.path %}active{% endif %}" onclick="toggleDropdown(this)" aria-expanded="{% if '/users' in request.path %}true{% else %}false{% endif %}" role="button">
+                        <span>👥 Manage Users</span>
+                        <span class="dropdown-icon">▼</span>
+                    </button>
+                    <div class="dropdown-menu" aria-hidden="{% if '/users' in request.path %}false{% else %}true{% endif %}" {% if '/users' in request.path %}style="display:block"{% endif %}>
+                        <a href="{% url 'tasks:create_user' %}" class="dropdown-item">
+                            <span class="icon">➕</span> Create User
+                        </a>
+                        <a href="{% url 'tasks:app_user_list' %}" class="dropdown-item">
+                            <span class="icon">📋</span> User List
+                        </a>
+                    </div>
+                </div>
+                    {% endif %}
+                {% endfor %}
+                
+                <!-- Projects Link -->
+                <div class="sidebar-item">
+                    <a href="{% url 'tasks:project_list' %}" class="sidebar-link">
+                        <span>📁 Projects</span>
+                    </a>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="container">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function toggleDropdown(button) {
+            button.classList.toggle('active');
+            const menu = button.nextElementSibling;
+            const isOpen = menu.style.display === 'block';
+            menu.style.display = isOpen ? 'none' : 'block';
+            button.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+            menu.setAttribute('aria-hidden', isOpen ? 'true' : 'false');
+        }
+
+        function toggleProfileMenu(button) {
+            button.classList.toggle('active');
+            const menu = button.nextElementSibling;
+            menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+        }
+
+        // Close menus when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.navbar-profile') && !event.target.closest('.sidebar-item.dropdown')) {
+                document.querySelectorAll('.dropdown-menu, .profile-menu').forEach(menu => {
+                    menu.style.display = 'none';
+                    menu.setAttribute('aria-hidden', 'true');
+                });
+                document.querySelectorAll('.dropdown-toggle, .profile-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                    btn.setAttribute('aria-expanded', 'false');
+                });
+            }
+        });
+    </script>
+</body>
+</html>

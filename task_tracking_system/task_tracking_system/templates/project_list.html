@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <h1 class="page-title">Active Projects</h1>
+    <div class="header-actions" style="display: flex; gap: 10px; align-items:center;">
+        <a href="{% url 'tasks:archived_project_list' %}" class="btn btn-secondary btn-pill btn-pill-sm">📦 <span class="btn-label">View Archived</span></a>
+        <a href="{% url 'tasks:create_project' %}" class="btn btn-primary btn-pill btn-pill-sm">➕ <span class="btn-label">Create Project</span></a>
+    </div>
+</div>
+
+<div class="cards-grid">
+    {% for p in projects %}
+        <div class="card">
+            <div class="card-content">
+                <h3><a href="{% url 'tasks:project_detail' p.pk %}" class="card-title-link">{{ p.name }}</a></h3>
+            </div>
+            <div class="card-actions">
+                <a href="{% url 'tasks:update_project' p.pk %}" class="btn btn-secondary btn-icon-only" title="Edit Project" aria-label="Edit project {{ p.name }}">
+                    <span class="btn-icon">✏️</span>
+                </a>
+                <!-- Secure archive form with confirmation -->
+                <form method="post" action="{% url 'tasks:archive_project' p.pk %}" onsubmit="return confirm('Are you sure you want to archive this project?');" style="display: inline-block; margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary btn-icon-only" title="Archive Project" aria-label="Archive project {{ p.name }}">
+                        <span class="btn-icon">📦</span>
+                    </button>
+                </form>
+                <!-- Secure delete form with confirmation -->
+                <form method="post" action="{% url 'tasks:delete_project' p.pk %}" onsubmit="return confirm('Are you sure you want to delete this project?');" style="display: inline-block; margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-icon-only" title="Delete Project" aria-label="Delete project {{ p.name }}">
+                        <span class="btn-icon">🗑️</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    {% empty %}
+        <p>No projects yet.</p>
+    {% endfor %}
+</div>
+
+{% endblock %}

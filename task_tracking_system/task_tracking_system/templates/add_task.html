@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h1 class="page-title">Create New Task</h1>
+
+<div class="form-card" style="max-width: 600px;">
+    <form method="POST" action="{% url 'tasks:add_task' %}">
+        {% csrf_token %}
+
+        <div class="mb-3">
+            <label for="id_title" class="form-label">Title</label>
+            <input type="text" class="form-control" id="id_title" name="title" required maxlength="200" placeholder="Enter task title">
+        </div>
+
+        <div class="mb-3">
+            <label for="id_description" class="form-label">Description</label>
+            <textarea class="form-control" id="id_description" name="description" rows="4" placeholder="Describe the task"></textarea>
+        </div>
+
+        <div class="mb-3">
+            <label for="id_task_type" class="form-label">Task Type</label>
+            <select class="form-control" id="id_task_type" name="task_type" required onchange="updateFormFields()">
+                <option value="story">📖 Story</option>
+                <option value="defect">🐛 Defect</option>
+                <option value="subtask">↳ Subtask</option>
+            </select>
+        </div>
+
+        <div class="mb-3" id="project-field" style="display: none;">
+            <label for="id_project" class="form-label">Project <span style="color: red;">*</span></label>
+            <select class="form-control" id="id_project" name="project" required onchange="updateEmployeesByProject()">
+                <option value="">-- Select a project --</option>
+                {% for project in projects %}
+                    <option value="{{ project.id }}">{{ project.name }}</option>
+                {% endfor %}
+            </select>
+            <small class="form-text text-muted">Select the project this story belongs to</small>
+        </div>
+
+        <div class="mb-3" id="linked-story-field" style="display: none;">
+            <label for="id_linked_story" class="form-label">Link to Story</label>
+            <select class="form-control" id="id_linked_story" name="linked_story" required>
+                <option value="">-- Select a story --</option>
+                {% for story in stories %}
+                    <option value="{{ story.id }}">{{ story.title }}</option>
+                {% endfor %}
+            </select>
+            <small class="form-text text-muted">Select a story to link this item to it</small>
+        </div>
+
+        <div class="mb-3">
+            <label for="id_status" class="form-label">Status</label>
+            <select class="form-control" id="id_status" name="status" required>
+                <option value="todo">📋 Todo</option>
+                <option value="in_progress">⏳ In Progress</option>
+                <option value="review">👀 Review</option>
+                <option value="done">✅ Done</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="id_priority" class="form-label">Priority</label>
+            <select class="form-control" id="id_priority" name="priority" required>
+                <option value="low">🔵 Low Priority</option>
+                <option value="medium" selected>🟢 Medium Priority</option>
+                <option value="high">🟡 High Priority</option>
+                <option value="urgent">🟠 Urgent</option>
+                <option value="critical">🔴 Critical</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="deadline" class="form-label">Deadline</label>
+            <input type="datetime-local" class="form-control" id="deadline" name="deadline">
+        </div>
+
+        <div class="mb-3">
+            <label for="id_assigned_to" class="form-label">Assigned To</label>
+            <select class="form-control" id="id_assigned_to" name="assigned_to">
+                <option value="" selected>-- Assign to Self --</option>
+                {% for emp in employee %}
+                    <option value="{{ emp.email_id }}">
+                        {{ emp.first_name }} {{ emp.last_name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="action-row">
+            <a href="{% url 'tasks:home' %}" class="btn btn-secondary btn-pill btn-pill-sm">Cancel</a>
+            <button type="submit" class="btn btn-primary btn-pill btn-pill-sm">
+                <span class="btn-icon">✅</span>
+                <span class="btn-label">Create Task</span>
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+// Store original employee list
+let originalEmployees = [];
+
+function updateFormFields() {
+    const taskType = document.getElementById('id_task_type').value;
+    const projectField = document.getElementById('project-field');
+    const linkedStoryField = document.getElementById('linked-story-field');
+    const linkedStorySelect = document.getElementById('id_linked_story');
+    const projectSelect = document.getElementById('id_project');
+    const assignedToSelect = document.getElementById('id_assigned_to');
+    
+    // Show/hide project field for stories
+    if (taskType === 'story') {
+        projectField.style.display = 'block';
+        projectSelect.required = true;
+        linkedStoryField.style.display = 'none';
+        linkedStorySelect.required = false;
+    } else if (taskType === 'defect' || taskType === 'subtask') {
+        projectField.style.display = 'none';
+        projectSelect.required = false;
+        linkedStoryField.style.display = 'block';
+        
+        // Make it required only for subtask
+        if (taskType === 'subtask') {
+            linkedStorySelect.required = true;
+            document.querySelector('#linked-story-field label').innerHTML = 'Link to Story <span style="color: red;">*</span>';
+        } else {
+            linkedStorySelect.required = false;
+            document.querySelector('#linked-story-field label').innerHTML = 'Link to Story';
+        }
+    } else {
+        projectField.style.display = 'none';
+        projectSelect.required = false;
+        linkedStoryField.style.display = 'none';
+        linkedStorySelect.required = false;
+    }
+    
+    // Reset assigned_to when task type changes
+    assignedToSelect.value = '';
+}
+
+function updateEmployeesByProject() {
+    const projectSelect = document.getElementById('id_project');
+    const assignedToSelect = document.getElementById('id_assigned_to');
+    const projectId = projectSelect.value;
+    
+    if (!projectId) {
+        // If no project selected, restore original employees
+        assignedToSelect.innerHTML = '<option value="" selected>-- Assign to Self --</option>';
+        originalEmployees.forEach(emp => {
+            if (emp.value) {
+                const option = document.createElement('option');
+                option.value = emp.value;
+                option.text = emp.text;
+                assignedToSelect.appendChild(option);
+            }
+        });
+        return;
+    }
+    
+    // Fetch project members via AJAX
+    fetch(`/api/project-members/?project_id=${projectId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                // Clear and rebuild employee list with only project members
+                assignedToSelect.innerHTML = '<option value="" selected>-- Assign to Self --</option>';
+                
+                data.members.forEach(member => {
+                    const option = document.createElement('option');
+                    option.value = member.email_id;
+                    option.text = member.display_name;
+                    assignedToSelect.appendChild(option);
+                });
+            } else {
+                console.error('Error fetching project members:', data.message);
+                alert('Error loading project members. Please try again.');
+            }
+        })
+        .catch(error => {
+            console.error('AJAX Error:', error);
+            alert('Error loading project members. Please try again.');
+        });
+}
+
+// Store original employees on page load
+function storeOriginalEmployees() {
+    const assignedToSelect = document.getElementById('id_assigned_to');
+    originalEmployees = Array.from(assignedToSelect.options).map(opt => ({
+        value: opt.value,
+        text: opt.text
+    }));
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    storeOriginalEmployees();
+    updateFormFields();
+    
+    // Setup project change listener
+    const projectSelect = document.getElementById('id_project');
+    if (projectSelect) {
+        projectSelect.addEventListener('change', updateEmployeesByProject);
+    }
+});
+</script>
+
+{% endblock %}
